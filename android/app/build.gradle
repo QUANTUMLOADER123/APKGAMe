@@ -1,0 +1,47 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.neonvoid.game'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.neonvoid.game'
+        minSdk 26
+        targetSdk 34
+        versionCode 1
+        versionName '1.0.0'
+    }
+
+    // Ship the web game straight from ../www as app assets (no copy step).
+    sourceSets {
+        main {
+            assets.srcDirs = ['src/main/assets', '../../www']
+        }
+    }
+
+    signingConfigs {
+        release {
+            storeFile file(System.getenv('KEYSTORE_FILE') ?: '../release.keystore')
+            storePassword System.getenv('KEYSTORE_PASSWORD') ?: 'neonvoid'
+            keyAlias System.getenv('KEY_ALIAS') ?: 'neonvoid'
+            keyPassword System.getenv('KEY_PASSWORD') ?: 'neonvoid'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+        debug {
+            applicationIdSuffix '.debug'
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
