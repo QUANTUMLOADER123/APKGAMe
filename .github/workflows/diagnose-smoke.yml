@@ -5,7 +5,7 @@ on:
     inputs:
       run_id:
         required: true
-        default: '50401262181'
+        default: '50401709692'
         type: string
 
 permissions:
@@ -26,28 +26,43 @@ jobs:
 
       - name: Publish relevant Android launch logs
         run: |
-          set -euo pipefail
-          find diagnostics -type f -printf '%p %s bytes\n' | while IFS= read -r line; do
-            printf '::notice::%s\n' "$line"
-          done
-          for file in activity.txt ps.txt; do
-            if [ -f "diagnostics/$file" ]; then
-              echo "::notice::BEGIN $file"
-              grep -E 'LastLight|lastlight|MainActivity|ACTIVITY MANAGER|Run list|mResumedActivity|topResumedActivity' "diagnostics/$file" | head -100 | sed 's/%/%25/g' | while IFS= read -r line; do
-                printf '::error::%s\n' "$line"
-              done
-              echo "::notice::END $file"
-            fi
-          done
-          if [ -f diagnostics/logcat.txt ]; then
-            echo '::notice::BEGIN filtered logcat'
-            grep -E 'LastLight|lastlight|AndroidRuntime|FATAL EXCEPTION|ANR in|ActivityManager|PackageManager|WindowManager|InputDispatcher|Exception|Process:' diagnostics/logcat.txt | tail -220 | sed 's/%/%25/g' | while IFS= read -r line; do
-              printf '::error::%s\n' "$line"
-            done
-            echo '::notice::END filtered logcat'
-            echo '::notice::BEGIN logcat tail'
-            tail -80 diagnostics/logcat.txt | sed 's/%/%25/g' | while IFS= read -r line; do
-              printf '::error::%s\n' "$line"
-            done
-            echo '::notice::END logcat tail'
-          fi
+          python3 - <<'PY'
+          from pathlib import Path
+
+          root = Path('diagnostics')
+          def emit(level, message):
+              print(f'::{level}::{message.replace("%", "%25").replace(chr(10), " ")}')
+
+          for path in sorted(root.rglob('*')):
+              if path.is_file():
+                  emit('notice', f'{path} {path.stat().st_size} bytes')
+
+          for name in ('activity.txt', 'ps.txt'):
+              path = root / name
+              if not path.exists():
+                  continue
+              emit('notice', f'BEGIN {name}')
+              for line in path.read_text(errors='replace').splitlines():
+                  if any(key in line for key in ('lastlight', 'LastLight', 'MainActivity', 'mResumedActivity', 'topResumedActivity', 'ACTIVITY MANAGER')):
+                      emit('error', line)
+              emit('notice', f'END {name}')
+
+          path = root / 'logcat.txt'
+          if path.exists():
+              lines = path.read_text(errors='replace').splitlines()
+              keys = ('LastLight', 'lastlight', 'AndroidRuntime', 'FATAL EXCEPTION', 'ANR in',
+                      'Force finishing activity', 'Process:', 'ActivityManager: Start proc',
+                      'ActivityManager: Killing', 'WindowManager', 'InputDispatcher')
+              selected = set()
+              for index, line in enumerate(lines):
+                  if any(key in line for key in keys):
+                      selected.update(range(max(0, index - 4), min(len(lines), index + 12)))
+              emit('notice', f'BEGIN logcat context ({len(selected)} lines)')
+              for index in sorted(selected):
+                  emit('error', lines[index])
+              emit('notice', 'END logcat context')
+              emit('notice', 'BEGIN logcat tail')
+              for line in lines[-60:]:
+                  emit('error', line)
+              emit('notice', 'END logcat tail')
+          PY
