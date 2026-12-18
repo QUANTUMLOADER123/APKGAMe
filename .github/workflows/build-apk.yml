@@ -4,6 +4,14 @@ on:
   push:
     branches: ['**']
   workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Publish NEON VOID release'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -49,3 +57,14 @@ jobs:
           name: neonvoid-release
           path: android/app/build/outputs/apk/release/*.apk
           retention-days: 90
+
+      - name: Publish NEON VOID release
+        if: github.event_name == 'workflow_dispatch' && inputs.publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk NEON-VOID.apk
+          gh release create neon-void-v1.0.0 NEON-VOID.apk \
+            --target "$GITHUB_SHA" \
+            --title "NEON VOID — Arena Survivor 1.0.0" \
+            --notes "Android APK. Move with the left stick, aim with the right stick, and dash to survive. Collect XP, choose upgrades, defeat bosses, and spend coins on permanent upgrades. Requires Android 8.0 or newer."
