@@ -16,9 +16,11 @@ class SoundFx {
     private val ids = HashMap<String, Int>()
     private val lastPlay = HashMap<String, Long>()
     private val rnd = Random(42)
+    private lateinit var cacheDir: java.io.File
     var muted = false
 
     fun init(ctx: Context) {
+        cacheDir = ctx.cacheDir
         val attrs = AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_GAME)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
@@ -41,7 +43,9 @@ class SoundFx {
 
     private fun add(name: String, pcm: ShortArray) {
         val wav = toWav(pcm)
-        val id = pool?.load(wav, 0, wav.size, 1) ?: 0
+        val file = java.io.File(cacheDir, "voidfall_$name.wav")
+        file.writeBytes(wav)
+        val id = pool?.load(file.absolutePath, 1) ?: 0
         if (id != 0) ids[name] = id
     }
 
@@ -124,7 +128,7 @@ class SoundFx {
                     val cyc = phase / (2 * PI)
                     2 * (cyc - floor(cyc)) - 1
                 }
-                else -> rnd.nextFloat() * 2 - 1
+                else -> rnd.nextDouble() * 2 - 1
             }
             buf[i] = (s * env * vol * 32767).toInt().toShort()
         }
