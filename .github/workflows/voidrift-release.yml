@@ -1,0 +1,37 @@
+name: Publish VoidRift Release
+
+on:
+  push:
+    branches:
+      - arena/9f45bc5b-apkgame
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Publish APK to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          apk='apk/dist/VoidRift.apk'
+          test -s "$apk"
+          unzip -t "$apk" >/dev/null
+          tag='voidrift-v1.0.0'
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" "$apk" --clobber
+            gh release edit "$tag" --notes-file apk/release_notes.md
+          else
+            gh release create "$tag" "$apk" \
+              --target "$GITHUB_SHA" \
+              --title "VoidRift v1.0.0 — РАЗЛОМ" \
+              --notes-file apk/release_notes.md
+          fi

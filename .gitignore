@@ -1,5 +1,6 @@
 # build artifacts
-apk/dist/
+apk/dist/voidrift-unsigned.apk
+apk/dist/voidrift-aligned.apk
 *.idsig
 apk/tools/*.jar
 
