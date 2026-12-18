@@ -28,14 +28,19 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Verify preinstalled Android SDK
+      - name: Locate Android SDK manager
         run: |
-          echo "ANDROID_HOME=$ANDROID_HOME"
-          command -v sdkmanager
-          sdkmanager --list_installed
+          echo "ANDROID_HOME=${ANDROID_HOME:-unset}"
+          command -v sdkmanager || {
+            find /usr/local/lib/android /opt/android-sdk "$HOME/Android" -type f -name sdkmanager -print 2>/dev/null | head -20
+            exit 1
+          }
+          sdkmanager --version
 
       - name: Install Android platform
-        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
