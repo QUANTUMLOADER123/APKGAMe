@@ -1812,9 +1812,3 @@ class GameView(ctx: Context) : View(ctx) {
         }
     }
 }
-* 1.6f
-            st.phase = rnd.nextFloat() * 6.28f
-            stars.add(st)
-        }
-    }
-}
