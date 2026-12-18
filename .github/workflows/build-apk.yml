@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -37,3 +37,37 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
+      - name: Publish APK to GitHub Release
+        if: github.ref == 'refs/heads/arena/a3388391-apkgame'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          apk='app/build/outputs/apk/debug/app-debug.apk'
+          asset='shiftzero-1.0.0.apk'
+          tag='shiftzero-v1.0.0'
+          test -s "$apk"
+          unzip -t "$apk" >/dev/null
+          cp "$apk" "$asset"
+          cat > /tmp/shiftzero-release-notes.md <<'EOF'
+          # SHIFT//ZERO v1.0.0
+
+          Офлайн action-пазл: две реальности, 12 секторов и финальный босс.
+
+          **Установка:** скачай `shiftzero-1.0.0.apk`, открой на Android и разреши установку из неизвестных источников.
+
+          **Управление:** левый джойстик — движение, кнопка SHIFT — смена реальности. Собери все ядра и войди в выход.
+          На компьютере: WASD / стрелки, Space / Shift, Esc — пауза.
+
+          Прогресс и лучшие результаты сохраняются на устройстве. Интернет не нужен.
+          EOF
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$tag" "$asset" --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$tag" "$asset" \
+              --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" \
+              --title 'SHIFT//ZERO v1.0.0' \
+              --notes-file /tmp/shiftzero-release-notes.md \
+              --latest
+          fi

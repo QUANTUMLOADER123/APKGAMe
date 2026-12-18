@@ -46,4 +46,4 @@ npm run smoke
 
 ## Релиз
 
-Готовый установочный файл публикуется как asset GitHub Release **SHIFT//ZERO v1.0.0** в репозитории. Исходники игры лежат в `game/`, Android-обёртка — в `app/`.
+Готовый установочный файл публикуется как asset GitHub Release **SHIFT//ZERO v1.0.0** (тег `shiftzero-v1.0.0`) в репозитории. Workflow загружает APK напрямую в релиз. Исходники игры лежат в `game/`, Android-обёртка — в `app/`.
