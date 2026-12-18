@@ -10,11 +10,13 @@ stage() {
 cleanup() {
   status=$?
   trap - EXIT
-  adb logcat -d -t 500 > logcat.txt || true
+  timeout 45s adb logcat -d > logcat.txt || true
+  timeout 45s adb shell dumpsys activity activities > activity.txt || true
+  timeout 45s adb shell ps > ps.txt || true
   if [ "$status" -ne 0 ]; then
     echo "::error::Smoke failure at ${STAGE} (exit ${status})"
     if [ -f logcat.txt ]; then
-      tail -60 logcat.txt | sed 's/%/%25/g' | while IFS= read -r line; do
+      grep -E 'LastLight|lastlight|AndroidRuntime|FATAL EXCEPTION|ANR in|ActivityManager|PackageManager|WindowManager|InputDispatcher|Exception|Process:' logcat.txt | tail -120 | sed 's/%/%25/g' | while IFS= read -r line; do
         printf '::error::%s\n' "$line"
       done
     fi
@@ -36,9 +38,9 @@ adb shell pm list packages | grep -Fx "package:${PACKAGE}"
 
 stage launch
 adb shell am force-stop "$PACKAGE" || true
-timeout 45s adb shell am start -W -n "$PACKAGE/.MainActivity"
+timeout 45s adb shell am start -n "$PACKAGE/.MainActivity"
 stage menu-screenshot
-sleep 4
+sleep 8
 timeout 45s adb exec-out screencap -p > menu.png
 test -s menu.png
 
