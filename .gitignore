@@ -1,0 +1,23 @@
+# сборка
+build/
+
+# тулчейн (ставится скриптами, не хранится в git)
+tools/venv/
+tools/node_modules/
+tools/android-platforms/
+tools/driver/*.class
+tools/*.jar
+tools/*.tgz
+tools/dxrepo/
+tools/balatro/
+tools/autox/
+tools/h2a/
+tools/amaa/
+tools/ydm/
+tools/sjg/
+tools/cyber/
+tools/signtest.mjs
+
+# мусор ОС
+.DS_Store
+*.log

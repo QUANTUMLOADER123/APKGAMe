@@ -1,0 +1,18 @@
+{
+  "name": "tools",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "aaptjs3": "^2.0.2",
+    "apk_sign_ts": "^1.0.1",
+    "apktool-jar": "^2.4.1",
+    "d8-termux": "^1.0.0"
+  }
+}
