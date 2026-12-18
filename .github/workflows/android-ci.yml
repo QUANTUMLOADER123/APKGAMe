@@ -191,42 +191,7 @@ jobs:
           ram-size: 2048M
           disk-size: 2500M
           emulator-boot-timeout: 600
-          script: |
-            set -euo pipefail
-            STAGE=bootstrap
-            trap 'status=$?; adb logcat -d -t 500 > logcat.txt || true; if [ "$status" -ne 0 ]; then echo "::error::Smoke failure at ${STAGE} (exit ${status})"; if [ -f logcat.txt ]; then tail -60 logcat.txt | sed "s/%/%25/g" | while IFS= read -r line; do echo "::error::${line}"; done; fi; fi' EXIT
-            adb wait-for-device
-            adb shell settings put global window_animation_scale 0
-            adb shell settings put global transition_animation_scale 0
-            adb shell settings put global animator_duration_scale 0
-            PACKAGE=ru.lastlight.beacon
-            STAGE=install
-            adb install -r -t artifacts/app-release.apk
-            adb shell pm list packages | grep "^package:${PACKAGE}$"
-            STAGE=launch
-            adb shell am force-stop "$PACKAGE" || true
-            adb shell am start -W -n "$PACKAGE/.MainActivity"
-            STAGE=menu-screenshot
-            sleep 4
-            adb exec-out screencap -p > menu.png
-            STAGE=keyboard-input
-            adb shell input keyevent KEYCODE_ENTER
-            sleep 2
-            SIZE=$(adb shell wm size | tail -1 | awk '{print $3}' | tr -d '\r')
-            W=${SIZE%x*}
-            H=${SIZE#*x}
-            # Fallback tap is the campaign button if keyboard focus was not retained.
-            STAGE=target-input
-            adb shell input tap $((W / 2)) $((H * 568 / 1000))
-            STAGE=gameplay-input
-            sleep 4
-            adb shell input touchscreen swipe $((W / 2)) $((H * 55 / 100)) $((W / 2)) $((H * 30 / 100)) 450
-            sleep 2
-            STAGE=gameplay-screenshot
-            adb exec-out screencap -p > gameplay.png
-            STAGE=activity-verification
-            adb shell dumpsys activity activities | grep -E "${PACKAGE}|MainActivity"
-            echo "SMOKE_TEST_OK package=${PACKAGE} resolution=${SIZE}"
+          script: bash tools/emulator-smoke.sh
 
       - name: Upload device screenshots and logcat
         if: always()
@@ -237,6 +202,7 @@ jobs:
             menu.png
             gameplay.png
             logcat.txt
+            activity.txt
           if-no-files-found: ignore
           retention-days: 7
 

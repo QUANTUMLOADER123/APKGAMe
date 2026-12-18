@@ -4,6 +4,7 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.os.SystemClock;
+import android.util.Log;
 import android.view.HapticFeedbackConstants;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
@@ -34,6 +35,7 @@ public final class GameView extends View {
     private boolean lifecyclePaused;
     private boolean runRecorded;
     private boolean newRecord;
+    private RunState lastLoggedState;
 
     public GameView(Context context) {
         super(context);
@@ -72,6 +74,11 @@ public final class GameView extends View {
             renderer.update(dt, engine);
             processEvents();
             sound.setBeam(engine.beamActive && !helpVisible);
+            if (lastLoggedState != engine.state) {
+                // Local, non-networked state markers make device smoke tests meaningful.
+                Log.i("LastLightSMOKE", "state=" + engine.state + " wave=" + engine.wave);
+                lastLoggedState = engine.state;
+            }
         }
         canvas.drawColor(Color.rgb(7, 23, 28));
         canvas.save();
@@ -172,6 +179,7 @@ public final class GameView extends View {
         newRecord = false;
         aimPointer = NO_POINTER;
         engine.startNewRun(endless, seedRandom.nextLong());
+        Log.i("LastLightSMOKE", "run_started endless=" + endless);
         records.tutorialSeen = true;
         recordStore.save(records);
         sound.resume();
