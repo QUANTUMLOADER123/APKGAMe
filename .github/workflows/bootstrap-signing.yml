@@ -16,21 +16,22 @@ jobs:
         run: |
           set -euo pipefail
           umask 077
-          mkdir -p .signing
+          mkdir -p signing-bootstrap
           PASSWORD="$(openssl rand -hex 32)"
-          keytool -genkeypair -keystore .signing/lastlight.jks \
+          keytool -genkeypair -keystore signing-bootstrap/lastlight.jks \
             -alias lastlight -keyalg RSA -keysize 2048 -validity 10000 \
             -storepass "$PASSWORD" -keypass "$PASSWORD" \
             -dname "CN=Last Light, OU=Local Game, O=Last Light, L=Rostov, ST=Rostov, C=RU" \
             > /dev/null 2>&1
-          printf '%s' "$PASSWORD" > .signing/password
-          printf '%s' 'lastlight' > .signing/alias
-          base64 -w0 .signing/lastlight.jks > .signing/keystore.base64
+          printf '%s' "$PASSWORD" > signing-bootstrap/password
+          printf '%s' 'lastlight' > signing-bootstrap/alias
+          base64 -w0 signing-bootstrap/lastlight.jks > signing-bootstrap/keystore.base64
           echo "Signing bundle generated; no secret values were printed"
 
       - name: Transfer bundle once to the repository owner
         uses: actions/upload-artifact@v4
         with:
           name: lastlight-signing-bootstrap
-          path: .signing/
+          path: signing-bootstrap/
+          include-hidden-files: true
           retention-days: 1
