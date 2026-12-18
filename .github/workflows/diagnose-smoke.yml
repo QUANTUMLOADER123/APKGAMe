@@ -5,7 +5,7 @@ on:
     inputs:
       run_id:
         required: true
-        default: '50401709692'
+        default: '50403025670'
         type: string
 
 permissions:
@@ -22,38 +22,39 @@ jobs:
           SOURCE_RUN_ID: ${{ inputs.run_id }}
         run: |
           set -euo pipefail
+          echo "Reading run $SOURCE_RUN_ID"
           gh run download "$SOURCE_RUN_ID" --repo "$GITHUB_REPOSITORY" --name lastlight-device-smoke --dir diagnostics
+          find diagnostics -type f -printf '%p %s bytes\n'
 
-      - name: Publish exact app lines beginning
+      - name: Publish all game state markers
         run: |
           python3 - <<'PY'
           from pathlib import Path
           lines = Path('diagnostics/logcat.txt').read_text(errors='replace').splitlines()
-          matches = [(i, line) for i, line in enumerate(lines) if 'lastlight' in line.lower()]
-          print(f'::notice::Exact app lines: {len(matches)}; showing first 14')
-          for i, line in matches[:14]:
-              print(f'::error::log[{i}] {line}'.replace('%', '%25'))
-          PY
-
-      - name: Publish exact app lines end
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          lines = Path('diagnostics/logcat.txt').read_text(errors='replace').splitlines()
-          matches = [(i, line) for i, line in enumerate(lines) if 'lastlight' in line.lower()]
-          print(f'::notice::Exact app lines: {len(matches)}; showing last 14')
-          for i, line in matches[-14:]:
-              print(f'::error::log[{i}] {line}'.replace('%', '%25'))
-          PY
-
-      - name: Publish fatal and ANR lines
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          lines = Path('diagnostics/logcat.txt').read_text(errors='replace').splitlines()
-          keys = ('fatal exception', 'anr in', 'androidexception', 'force finishing activity')
-          matches = [(i, line) for i, line in enumerate(lines) if any(k in line.lower() for k in keys)]
-          print(f'::notice::Fatal/ANR lines: {len(matches)}')
+          matches = [(i, line) for i, line in enumerate(lines) if 'LastLightSMOKE' in line or 'state=' in line or 'RUNNING' in line]
+          print(f'::notice::State marker matches: {len(matches)}; total log lines: {len(lines)}')
           for i, line in matches[:16]:
               print(f'::error::log[{i}] {line}'.replace('%', '%25'))
+          PY
+
+      - name: Publish final log context
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          lines = Path('diagnostics/logcat.txt').read_text(errors='replace').splitlines()
+          for i, line in list(enumerate(lines))[-16:]:
+              print(f'::error::log[{i}] {line}'.replace('%', '%25'))
+          PY
+
+      - name: Publish resumed activity
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          for name in ('activity.txt', 'ps.txt'):
+              p = Path('diagnostics') / name
+              lines = p.read_text(errors='replace').splitlines() if p.exists() else []
+              matches = [line for line in lines if any(k in line for k in ('lastlight', 'LastLight', 'MainActivity', 'mResumedActivity', 'topResumedActivity'))]
+              print(f'::notice::{name}: {len(matches)} relevant lines')
+              for line in matches[:12]:
+                  print('::error::' + line.replace('%', '%25'))
           PY
