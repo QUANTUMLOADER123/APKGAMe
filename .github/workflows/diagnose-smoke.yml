@@ -1,0 +1,39 @@
+name: Read Last Light smoke diagnostics
+
+on:
+  push:
+    branches: [arena/5078919d-apkgame]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        required: true
+        default: '50400383760'
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download smoke artifact on the runner
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SOURCE_RUN_ID: ${{ inputs.run_id }}
+        run: |
+          set -euo pipefail
+          gh run download "$SOURCE_RUN_ID" --repo "$GITHUB_REPOSITORY" --name lastlight-device-smoke --dir diagnostics
+
+      - name: Publish relevant Android launch logs
+        run: |
+          set -euo pipefail
+          find diagnostics -type f -printf '%p %s bytes\n' | while IFS= read -r line; do
+            printf '::notice::%s\n' "$line"
+          done
+          find diagnostics -type f -name 'logcat.txt' | while IFS= read -r log; do
+            grep -E 'LastLight|lastlight|AndroidRuntime|FATAL EXCEPTION|ANR in|ActivityManager|PackageManager|WindowManager|InputDispatcher|Exception|Process:' "$log" | tail -160 | sed 's/%/%25/g' | while IFS= read -r line; do
+              printf '::error::%s\n' "$line"
+            done
+          done
