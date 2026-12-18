@@ -1,0 +1,183 @@
+name: Android build, tests and device smoke test
+
+on:
+  push:
+    branches: [main, 'arena/**']
+  workflow_dispatch:
+    inputs:
+      run_emulator:
+        description: Install and launch the game on an Android emulator
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout sources
+        uses: actions/checkout@v6
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Setup Gradle 8.9
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '8.9'
+          cache-provider: basic
+
+      - name: Install Android platforms and build tools
+        run: |
+          set -e
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Decode release signing key when available
+        env:
+          KEYSTORE_BASE64: ${{ secrets.LASTLIGHT_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            mkdir -p "$RUNNER_TEMP/lastlight-signing"
+            chmod 700 "$RUNNER_TEMP/lastlight-signing"
+            printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/lastlight-signing/release.jks"
+            chmod 600 "$RUNNER_TEMP/lastlight-signing/release.jks"
+            echo "LASTLIGHT_KEYSTORE_PATH=$RUNNER_TEMP/lastlight-signing/release.jks" >> "$GITHUB_ENV"
+            echo "Release signing key is available"
+          else
+            echo "No release key: building an unsigned release and a signed debug APK"
+          fi
+
+      - name: Run unit tests and assemble APKs
+        env:
+          LASTLIGHT_KEYSTORE_PASSWORD: ${{ secrets.LASTLIGHT_KEYSTORE_PASSWORD }}
+          LASTLIGHT_KEY_PASSWORD: ${{ secrets.LASTLIGHT_KEY_PASSWORD }}
+          LASTLIGHT_KEY_ALIAS: ${{ secrets.LASTLIGHT_KEY_ALIAS }}
+        run: gradle --no-daemon --stacktrace testDebugUnitTest assembleDebug assembleRelease
+
+      - name: Verify release signature and APK structure
+        run: |
+          set -euo pipefail
+          test -s app/build/outputs/apk/debug/app-debug.apk
+          test -s app/build/outputs/apk/release/app-release.apk
+          if [ -n "${LASTLIGHT_KEYSTORE_PATH:-}" ]; then
+            apksigner verify --verbose --print-certs app/build/outputs/apk/release/app-release.apk
+          else
+            echo "Release is unsigned in this run; debug APK remains installable"
+          fi
+          aapt2 dump badging app/build/outputs/apk/release/app-release.apk | head -12
+
+      - name: Upload release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: lastlight-release
+          path: app/build/outputs/apk/release/app-release.apk
+          retention-days: 7
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: lastlight-debug
+          path: app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 7
+
+      - name: Upload unit test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lastlight-test-report
+          path: app/build/reports/tests/testDebugUnitTest/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  emulator:
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && inputs.run_emulator
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout sources
+        uses: actions/checkout@v6
+
+      - name: Download APKs
+        uses: actions/download-artifact@v4
+        with:
+          name: lastlight-release
+          path: artifacts
+
+      - name: Download debug fallback
+        uses: actions/download-artifact@v4
+        with:
+          name: lastlight-debug
+          path: artifacts
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Launch game on Android 10
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: default
+          arch: x86_64
+          profile: pixel_2
+          ram-size: 2048M
+          disk-size: 2500M
+          emulator-boot-timeout: 600
+          script: |
+            set -euo pipefail
+            trap 'adb logcat -d -t 500 > logcat.txt || true' EXIT
+            adb wait-for-device
+            adb shell settings put global window_animation_scale 0
+            adb shell settings put global transition_animation_scale 0
+            adb shell settings put global animator_duration_scale 0
+            PACKAGE=ru.lastlight.beacon
+            if ! adb install -r -t artifacts/app-release.apk; then
+              echo "Release was not installable; using the signed debug fallback"
+              PACKAGE=ru.lastlight.beacon.debug
+              adb install -r -t artifacts/app-debug.apk
+            fi
+            adb shell pm list packages | grep "^package:${PACKAGE}$"
+            adb shell am force-stop "$PACKAGE" || true
+            adb shell am start -W -n "$PACKAGE/.MainActivity"
+            sleep 4
+            adb exec-out screencap -p > menu.png
+            adb shell input keyevent KEYCODE_ENTER
+            sleep 2
+            SIZE=$(adb shell wm size | tail -1 | awk '{print $3}' | tr -d '\r')
+            W=${SIZE%x*}
+            H=${SIZE#*x}
+            # Fallback tap is the campaign button if keyboard focus was not retained.
+            adb shell input tap $((W / 2)) $((H * 568 / 1000))
+            sleep 4
+            adb shell input touchscreen swipe $((W / 2)) $((H * 55 / 100)) $((W / 2)) $((H * 30 / 100)) 450
+            sleep 2
+            adb exec-out screencap -p > gameplay.png
+            adb shell dumpsys activity activities | grep -E "${PACKAGE}|MainActivity"
+            echo "SMOKE_TEST_OK package=${PACKAGE} resolution=${SIZE}"
+
+      - name: Upload device screenshots and logcat
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lastlight-device-smoke
+          path: |
+            menu.png
+            gameplay.png
+            logcat.txt
+          if-no-files-found: ignore
+          retention-days: 7

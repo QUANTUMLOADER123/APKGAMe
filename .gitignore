@@ -1,0 +1,17 @@
+.gradle/
+.local/
+.signing/
+build/
+*/build/
+*.apk
+*.ap_
+*.dex
+*.jks
+*.keystore
+*.log
+.DS_Store
+.idea/
+*.iml
+local.properties
+capture/
+dist/

@@ -1,0 +1,58 @@
+plugins {
+    id 'com.android.application'
+}
+
+def signingConfigured = System.getenv('LASTLIGHT_KEYSTORE_PATH') != null
+
+android {
+    namespace 'ru.lastlight.beacon'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'ru.lastlight.beacon'
+        minSdk 23
+        targetSdk 35
+        versionCode 1
+        versionName '1.0.0'
+        testInstrumentationRunner 'android.test.InstrumentationTestRunner'
+    }
+
+    signingConfigs {
+        if (signingConfigured) {
+            release {
+                storeFile file(System.getenv('LASTLIGHT_KEYSTORE_PATH'))
+                storePassword System.getenv('LASTLIGHT_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('LASTLIGHT_KEY_ALIAS')
+                keyPassword System.getenv('LASTLIGHT_KEY_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            applicationIdSuffix '.debug'
+            versionNameSuffix '-debug'
+        }
+        release {
+            minifyEnabled false
+            shrinkResources false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (signingConfigured) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    testOptions {
+        unitTests.returnDefaultValues = true
+    }
+}
+
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+}
