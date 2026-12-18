@@ -51,7 +51,7 @@ final class SoundEngine implements SoundPool.OnLoadCompleteListener {
     private int playLoop(int resource, float volume) {
         Integer sample = samples.get(resource);
         if (muted || sample == null || !loaded.contains(sample)) return 0;
-        return pool.play(sample, volume, volume, 1f, -1, 1f);
+        return pool.play(sample, volume, volume, 1, -1, 1f);
     }
 
     void play(int resource, float volume) {
@@ -61,7 +61,7 @@ final class SoundEngine implements SoundPool.OnLoadCompleteListener {
     void play(int resource, float volume, float rate) {
         Integer sample = samples.get(resource);
         if (muted || released || sample == null || !loaded.contains(sample)) return;
-        pool.play(sample, volume, volume, 1f, 0, rate);
+        pool.play(sample, volume, volume, 1, 0, rate);
     }
 
     void setBeam(boolean active) {

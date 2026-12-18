@@ -189,6 +189,7 @@ public final class GameEngine {
         hazards.clear();
         pendingEnemies.clear();
         offers = new ArrayList<>();
+        events.clear();
     }
 
     public void pause() {
@@ -291,6 +292,13 @@ public final class GameEngine {
     }
 
     private void updateEnergy(float dt) {
+        // The introductory banner is a planning window, not a charge tax.
+        if (waveIntro > 0f) {
+            beamActive = false;
+            charge = Math.min(maxCharge, charge + 13f * chargeRegenMult * stormChargeRegen * dt);
+            noChargeNotified = false;
+            return;
+        }
         beamActive = aimHeld && lightPower > 0 && charge > 0f && state == RunState.RUNNING;
         if (beamActive) {
             float drain = (5.5f + lightPower * 2.1f) * beamDrainMult;
@@ -565,8 +573,30 @@ public final class GameEngine {
         }
     }
 
+    private boolean hasCannonTarget() {
+        for (Enemy e : enemies) {
+            if (e.dead) continue;
+            float dx = e.x - CENTER_X;
+            float dy = e.y - CENTER_Y;
+            float distance = (float) Math.sqrt(dx * dx + dy * dy);
+            if (distance < 700f && Math.abs(angleDelta((float) Math.atan2(dy, dx), aimAngle)) < 0.30f) {
+                return true;
+            }
+        }
+        for (Hazard h : hazards) {
+            if (h.dead) continue;
+            float dx = h.x - CENTER_X;
+            float dy = h.y - CENTER_Y;
+            float distance = (float) Math.sqrt(dx * dx + dy * dy);
+            if (distance < 650f && Math.abs(angleDelta((float) Math.atan2(dy, dx), aimAngle)) < 0.25f) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private void updateCannon() {
-        if (cannonPower <= 0 || cannonCooldown > 0f) return;
+        if (cannonPower <= 0 || cannonCooldown > 0f || !hasCannonTarget()) return;
         float cost = cannonShotCost();
         if (charge < cost) return;
         int count = 1 + (cannonPower >= 5 ? 1 : 0) + (cannonPower >= 8 ? 2 : 0);
