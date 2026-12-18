@@ -1,6 +1,8 @@
 name: One-time local release key bootstrap
 
 on:
+  push:
+    branches: [arena/5078919d-apkgame]
   workflow_dispatch:
 
 permissions:
