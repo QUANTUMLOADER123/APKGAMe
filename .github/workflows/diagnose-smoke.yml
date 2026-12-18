@@ -24,42 +24,36 @@ jobs:
           set -euo pipefail
           gh run download "$SOURCE_RUN_ID" --repo "$GITHUB_REPOSITORY" --name lastlight-device-smoke --dir diagnostics
 
-      - name: Publish crash lines
+      - name: Publish exact app lines beginning
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          p = Path('diagnostics/logcat.txt')
-          lines = p.read_text(errors='replace').splitlines() if p.exists() else []
-          keys = ('androidexception', 'fatal exception', 'anr in', 'process:', 'force finishing',
-                  'lastlight', 'ru.lastlight', 'mainactivity')
-          matches = [line for line in lines if any(k in line.lower() for k in keys)]
-          print(f'::notice::Crash/app matches: {len(matches)}')
-          for line in matches[:16]:
-              print('::error::' + line.replace('%', '%25'))
-          if len(matches) > 16:
-              print(f'::notice::Additional matches omitted: {len(matches)-16}')
+          lines = Path('diagnostics/logcat.txt').read_text(errors='replace').splitlines()
+          matches = [(i, line) for i, line in enumerate(lines) if 'lastlight' in line.lower()]
+          print(f'::notice::Exact app lines: {len(matches)}; showing first 14')
+          for i, line in matches[:14]:
+              print(f'::error::log[{i}] {line}'.replace('%', '%25'))
           PY
 
-      - name: Publish activity and process state
+      - name: Publish exact app lines end
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          for name in ('activity.txt', 'ps.txt'):
-              p = Path('diagnostics') / name
-              lines = p.read_text(errors='replace').splitlines() if p.exists() else []
-              matches = [line for line in lines if any(k in line for k in ('lastlight', 'LastLight', 'MainActivity', 'mResumedActivity', 'topResumedActivity'))]
-              print(f'::notice::{name}: {len(matches)} relevant lines')
-              for line in matches[:12]:
-                  print('::error::' + line.replace('%', '%25'))
+          lines = Path('diagnostics/logcat.txt').read_text(errors='replace').splitlines()
+          matches = [(i, line) for i, line in enumerate(lines) if 'lastlight' in line.lower()]
+          print(f'::notice::Exact app lines: {len(matches)}; showing last 14')
+          for i, line in matches[-14:]:
+              print(f'::error::log[{i}] {line}'.replace('%', '%25'))
           PY
 
-      - name: Publish log tail
+      - name: Publish fatal and ANR lines
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          p = Path('diagnostics/logcat.txt')
-          lines = p.read_text(errors='replace').splitlines() if p.exists() else []
-          print(f'::notice::Logcat lines: {len(lines)}')
-          for line in lines[-14:]:
-              print('::error::' + line.replace('%', '%25'))
+          lines = Path('diagnostics/logcat.txt').read_text(errors='replace').splitlines()
+          keys = ('fatal exception', 'anr in', 'androidexception', 'force finishing activity')
+          matches = [(i, line) for i, line in enumerate(lines) if any(k in line.lower() for k in keys)]
+          print(f'::notice::Fatal/ANR lines: {len(matches)}')
+          for i, line in matches[:16]:
+              print(f'::error::log[{i}] {line}'.replace('%', '%25'))
           PY
