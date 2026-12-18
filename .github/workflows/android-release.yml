@@ -4,6 +4,11 @@ on:
   release:
     types: [published]
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing GitHub release tag to attach the APK to
+        required: true
+        default: v1.0.1
 
 permissions:
   contents: write
@@ -15,16 +20,19 @@ jobs:
       - name: Check out release source
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.release.tag_name || github.ref }}
+          ref: ${{ inputs.release_tag || github.event.release.tag_name || github.ref }}
 
       - name: Set up Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Verify preinstalled Android SDK
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          command -v sdkmanager
+          sdkmanager --list_installed
 
       - name: Install Android platform
         run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
@@ -37,15 +45,19 @@ jobs:
       - name: Build installable APK
         run: gradle --no-daemon assembleDebug
 
+      - name: Name release APK
+        run: cp app/build/outputs/apk/debug/app-debug.apk Afterglow-${{ inputs.release_tag || github.event.release.tag_name || github.ref_name }}.apk
+
       - name: Upload APK to the GitHub release
-        if: github.event_name == 'release'
+        if: github.event_name == 'release' || github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$GITHUB_REF_NAME" app/build/outputs/apk/debug/app-debug.apk --clobber
+          RELEASE_TAG: ${{ inputs.release_tag || github.event.release.tag_name || github.ref_name }}
+        run: gh release upload "$RELEASE_TAG" "Afterglow-$RELEASE_TAG.apk" --clobber
 
       - name: Save APK as workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Afterglow-${{ github.ref_name }}
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: Afterglow-${{ inputs.release_tag || github.event.release.tag_name || github.ref_name }}
+          path: Afterglow-${{ inputs.release_tag || github.event.release.tag_name || github.ref_name }}.apk
           if-no-files-found: error
