@@ -1,0 +1,35 @@
+name: Read Last Light smoke diagnostics
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Source workflow run id
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download smoke artifact on the runner
+        uses: actions/download-artifact@v4
+        with:
+          name: lastlight-device-smoke
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: diagnostics
+
+      - name: Publish artifact files and logcat tail
+        run: |
+          set -euo pipefail
+          find diagnostics -maxdepth 2 -type f -printf '%p %s bytes\n'
+          if [ -f diagnostics/logcat.txt ]; then
+            tail -120 diagnostics/logcat.txt | sed 's/%/%25/g' | while IFS= read -r line; do
+              printf '::error::%s\n' "$line"
+            done
+          fi
