@@ -24,45 +24,42 @@ jobs:
           set -euo pipefail
           gh run download "$SOURCE_RUN_ID" --repo "$GITHUB_REPOSITORY" --name lastlight-device-smoke --dir diagnostics
 
-      - name: Publish relevant Android launch logs
+      - name: Publish crash lines
         run: |
           python3 - <<'PY'
           from pathlib import Path
+          p = Path('diagnostics/logcat.txt')
+          lines = p.read_text(errors='replace').splitlines() if p.exists() else []
+          keys = ('androidexception', 'fatal exception', 'anr in', 'process:', 'force finishing',
+                  'lastlight', 'ru.lastlight', 'mainactivity')
+          matches = [line for line in lines if any(k in line.lower() for k in keys)]
+          print(f'::notice::Crash/app matches: {len(matches)}')
+          for line in matches[:16]:
+              print('::error::' + line.replace('%', '%25'))
+          if len(matches) > 16:
+              print(f'::notice::Additional matches omitted: {len(matches)-16}')
+          PY
 
-          root = Path('diagnostics')
-          def emit(level, message):
-              print(f'::{level}::{message.replace("%", "%25").replace(chr(10), " ")}')
-
-          for path in sorted(root.rglob('*')):
-              if path.is_file():
-                  emit('notice', f'{path} {path.stat().st_size} bytes')
-
+      - name: Publish activity and process state
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
           for name in ('activity.txt', 'ps.txt'):
-              path = root / name
-              if not path.exists():
-                  continue
-              emit('notice', f'BEGIN {name}')
-              for line in path.read_text(errors='replace').splitlines():
-                  if any(key in line for key in ('lastlight', 'LastLight', 'MainActivity', 'mResumedActivity', 'topResumedActivity', 'ACTIVITY MANAGER')):
-                      emit('error', line)
-              emit('notice', f'END {name}')
+              p = Path('diagnostics') / name
+              lines = p.read_text(errors='replace').splitlines() if p.exists() else []
+              matches = [line for line in lines if any(k in line for k in ('lastlight', 'LastLight', 'MainActivity', 'mResumedActivity', 'topResumedActivity'))]
+              print(f'::notice::{name}: {len(matches)} relevant lines')
+              for line in matches[:12]:
+                  print('::error::' + line.replace('%', '%25'))
+          PY
 
-          path = root / 'logcat.txt'
-          if path.exists():
-              lines = path.read_text(errors='replace').splitlines()
-              keys = ('LastLight', 'lastlight', 'AndroidRuntime', 'FATAL EXCEPTION', 'ANR in',
-                      'Force finishing activity', 'Process:', 'ActivityManager: Start proc',
-                      'ActivityManager: Killing', 'WindowManager', 'InputDispatcher')
-              selected = set()
-              for index, line in enumerate(lines):
-                  if any(key in line for key in keys):
-                      selected.update(range(max(0, index - 4), min(len(lines), index + 12)))
-              emit('notice', f'BEGIN logcat context ({len(selected)} lines)')
-              for index in sorted(selected):
-                  emit('error', lines[index])
-              emit('notice', 'END logcat context')
-              emit('notice', 'BEGIN logcat tail')
-              for line in lines[-60:]:
-                  emit('error', line)
-              emit('notice', 'END logcat tail')
+      - name: Publish log tail
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('diagnostics/logcat.txt')
+          lines = p.read_text(errors='replace').splitlines() if p.exists() else []
+          print(f'::notice::Logcat lines: {len(lines)}')
+          for line in lines[-14:]:
+              print('::error::' + line.replace('%', '%25'))
           PY
