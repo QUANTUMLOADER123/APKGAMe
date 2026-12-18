@@ -50,7 +50,26 @@ jobs:
           cat gradle.properties
 
       - name: Build release APK
-        run: gradle assembleRelease --stacktrace --info
+        run: |
+          set +e
+          gradle assembleRelease --stacktrace > build.log 2>&1
+          code=$?
+          tail -n 80 build.log
+          if [ $code -ne 0 ]; then
+            echo "===== ERRORS ====="
+            grep -E "^e: |error:|FAILED|What went wrong" build.log | head -50
+            grep -E "^e: " build.log | head -30 | while IFS= read -r line; do
+              echo "::error::${line}"
+            done
+            exit $code
+          fi
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
 
       - name: Package APK
         run: |
