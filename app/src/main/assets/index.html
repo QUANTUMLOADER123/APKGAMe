@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#050711">
+  <meta name="description" content="PULSE//VOID — offline neon arcade survival game">
+  <title>PULSE//VOID</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="app">
+    <canvas id="game" aria-label="Игровое поле PULSE VOID"></canvas>
+    <div class="scanlines" aria-hidden="true"></div>
+
+    <section id="hud" class="hidden" aria-live="polite">
+      <div class="hud-block hud-left">
+        <div id="sectorLabel" class="micro">СЕКТОР 01</div>
+        <div id="waveLabel" class="hud-small">ВОЛНА 1 / 3</div>
+      </div>
+      <div class="hud-block hud-center">
+        <div id="scoreLabel" class="score">000000</div>
+        <div id="comboLabel" class="combo">x1.0</div>
+      </div>
+      <button id="pauseBtn" class="icon-button" type="button" aria-label="Пауза">Ⅱ</button>
+      <div class="health-block">
+        <div class="bar-label"><span>ЦЕЛОСТНОСТЬ</span><span id="healthText">100</span></div>
+        <div class="bar health-bar"><div id="healthFill"></div></div>
+      </div>
+    </section>
+
+    <div id="toast" class="toast hidden" aria-live="polite"></div>
+
+    <div id="joystick" class="joystick hidden" aria-label="Джойстик движения">
+      <div class="joystick-ring"></div>
+      <div id="stick" class="stick"></div>
+    </div>
+    <button id="pulseBtn" class="pulse-button hidden" type="button" aria-label="Активировать импульс">
+      <span class="pulse-ring"></span>
+      <span class="pulse-button-text">PULSE</span>
+      <span id="pulsePercent" class="pulse-percent">0%</span>
+    </button>
+
+    <section id="menuScreen" class="screen menu-screen">
+      <div class="menu-topline"><span>OFFLINE ARCADE</span><span>BUILD 01</span></div>
+      <div class="logo-wrap">
+        <div class="logo-kicker">ORBITAL COMBAT SYSTEM</div>
+        <h1>PULSE<span>//</span><br>VOID</h1>
+        <p class="tagline">Лови момент. Ломай пустоту.</p>
+      </div>
+      <div class="menu-actions">
+        <button id="startBtn" class="primary-button" type="button"><span>НАЧАТЬ ЗАБЕГ</span><b>→</b></button>
+        <button id="howBtn" class="secondary-button" type="button">КАК ИГРАТЬ</button>
+        <button id="endlessMenuBtn" class="secondary-button" type="button">ENDLESS // БЕЗ КОНЦА</button>
+      </div>
+      <div class="menu-stats">
+        <div><span>РЕКОРД</span><strong id="bestScore">000000</strong></div>
+        <div><span>ЗАБЕГИ</span><strong id="runCount">0</strong></div>
+        <div><span>ПОБЕДЫ</span><strong id="winCount">0</strong></div>
+      </div>
+      <div class="menu-footer">
+        <span>АВТОПРИЦЕЛ · PULSE · ENDLESS</span>
+        <button id="soundBtn" class="text-button" type="button">ЗВУК: ВКЛ</button>
+      </div>
+    </section>
+
+    <section id="howScreen" class="screen panel-screen hidden">
+      <div class="panel wide-panel">
+        <div class="panel-kicker">FIELD MANUAL / 01</div>
+        <h2>КАК ИГРАТЬ</h2>
+        <div class="instruction-grid">
+          <div class="instruction"><span class="instruction-number">01</span><h3>ДВИЖЕНИЕ</h3><p>Тяни джойстик или палец по полю. На клавиатуре — WASD / стрелки.</p></div>
+          <div class="instruction"><span class="instruction-number">02</span><h3>ОГОНЬ</h3><p>Корабль сам стреляет по ближайшему врагу. Твоя задача — не дать себя зацепить.</p></div>
+          <div class="instruction"><span class="instruction-number">03</span><h3>PULSE</h3><p>Заряжай импульс убийствами и близкими прохождениями пуль. Нажми PULSE, чтобы замедлить мир и очистить поле.</p></div>
+          <div class="instruction"><span class="instruction-number">04</span><h3>РАЗВИТИЕ</h3><p>После каждой волны выбирай модуль. Дойди до босса пятого сектора или сразу запусти ENDLESS из меню.</p></div>
+        </div>
+        <div class="tip-line"><span>СОВЕТ</span> Чем дольше combo, тем больше очков. Риск — это топливо.</div>
+        <button id="howBackBtn" class="primary-button" type="button"><span>ПОНЯТНО</span><b>→</b></button>
+      </div>
+    </section>
+
+    <section id="upgradeScreen" class="screen panel-screen hidden">
+      <div class="panel upgrade-panel">
+        <div id="upgradeKicker" class="panel-kicker">СЕКТОР ПРОЙДЕН</div>
+        <h2>ВЫБЕРИ МОДУЛЬ</h2>
+        <p class="panel-subtitle">Одна установка. Дальше — только вперёд.</p>
+        <div id="upgradeCards" class="upgrade-cards"></div>
+      </div>
+    </section>
+
+    <section id="pauseScreen" class="screen panel-screen hidden">
+      <div class="panel compact-panel">
+        <div class="panel-kicker">SYSTEM HOLD</div>
+        <h2>ПАУЗА</h2>
+        <p class="panel-subtitle">Пустота подождёт.</p>
+        <button id="resumeBtn" class="primary-button" type="button"><span>ПРОДОЛЖИТЬ</span><b>→</b></button>
+        <button id="restartBtn" class="secondary-button" type="button">НАЧАТЬ ЗАНОВО</button>
+        <button id="pauseMenuBtn" class="text-button" type="button">В ГЛАВНОЕ МЕНЮ</button>
+      </div>
+    </section>
+
+    <section id="gameoverScreen" class="screen panel-screen hidden">
+      <div class="panel compact-panel result-panel">
+        <div class="panel-kicker danger">СИГНАЛ ПОТЕРЯН</div>
+        <h2>ЗABЕГ ЗАВЕРШЁН</h2>
+        <div class="result-score" id="finalScore">000000</div>
+        <div class="result-grid">
+          <div><span>ВОЛНА</span><strong id="finalWave">1</strong></div>
+          <div><span>УБИЙСТВА</span><strong id="finalKills">0</strong></div>
+          <div><span>ЛУЧШИЙ COMBO</span><strong id="finalCombo">x1</strong></div>
+        </div>
+        <div id="newRecord" class="new-record hidden">НОВЫЙ РЕКОРД</div>
+        <button id="retryBtn" class="primary-button" type="button"><span>ЕЩЁ РАЗ</span><b>↻</b></button>
+        <button id="gameoverMenuBtn" class="text-button" type="button">В ГЛАВНОЕ МЕНЮ</button>
+      </div>
+    </section>
+
+    <section id="victoryScreen" class="screen panel-screen hidden">
+      <div class="panel compact-panel result-panel victory-panel">
+        <div class="panel-kicker">SYSTEM RESTORED</div>
+        <h2>ПУСТОТА ПОКОРЕНА</h2>
+        <p class="panel-subtitle">Ты прошёл все сектора. Но орбита не заканчивается.</p>
+        <div class="result-score" id="victoryScore">000000</div>
+        <div class="result-grid">
+          <div><span>УБИЙСТВА</span><strong id="victoryKills">0</strong></div>
+          <div><span>ЛУЧШИЙ COMBO</span><strong id="victoryCombo">x1</strong></div>
+        </div>
+        <button id="endlessBtn" class="primary-button" type="button"><span>ENDLESS РЕЖИМ</span><b>∞</b></button>
+        <button id="victoryMenuBtn" class="text-button" type="button">В ГЛАВНОЕ МЕНЮ</button>
+      </div>
+    </section>
+  </main>
+  <script src="game.js"></script>
+</body>
+</html>
