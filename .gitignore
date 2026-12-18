@@ -1,0 +1,21 @@
+# Local Android/build output
+build/
+local.properties
+*.apk
+*.aab
+*.jks
+*.keystore
+*.keystore.*
+.DS_Store
+
+# Keep the release artifact available for publishing, but not intermediate builds.
+!releases/*.apk
+
+# Tooling and caches
+node_modules/
+.cache/
+.gradle/
+.cxx/
+__pycache__/
+*.pyc
+*.idsig

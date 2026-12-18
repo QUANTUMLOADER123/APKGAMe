@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#050712">
+  <meta name="description" content="ОРБИТА — офлайн игра на физику тяготения, комбо и риск.">
+  <title>ОРБИТА — physics arcade</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="app">
+    <canvas id="game" aria-label="Игровое поле ОРБИТА"></canvas>
+
+    <header id="hud" class="hidden">
+      <div class="hud-left">
+        <button id="pauseBtn" class="icon-button" type="button" aria-label="Пауза">Ⅱ</button>
+        <div class="sector-label">
+          <span id="sectorKicker">СЕКТОР 01</span>
+          <strong id="sectorName">Первый свет</strong>
+        </div>
+      </div>
+      <div class="score-block">
+        <span>СЧЁТ</span>
+        <strong id="score">0</strong>
+        <small id="scoreDelta"></small>
+      </div>
+      <div class="hud-right">
+        <div id="hearts" class="hearts" aria-label="Жизни"></div>
+        <button id="soundBtn" class="icon-button sound-button" type="button" aria-label="Звук">♪</button>
+      </div>
+    </header>
+
+    <div id="objective" class="objective hidden">
+      <span id="objectiveIcon" class="objective-icon">◇</span>
+      <span id="objectiveText">Собери осколки</span>
+      <span id="objectiveProgress" class="objective-progress">0 / 4</span>
+    </div>
+
+    <div id="combo" class="combo hidden">
+      <span id="comboValue">×2</span>
+      <small>ЦЕПЬ</small>
+      <div class="combo-track"><i id="comboFill"></i></div>
+    </div>
+
+    <div id="dashMeter" class="dash-meter hidden">
+      <span>РЫВОК</span>
+      <div id="dashPips" class="dash-pips"></div>
+    </div>
+
+    <section id="menu" class="screen menu-screen">
+      <div class="menu-top">
+        <div class="brand-lockup">
+          <span class="brand-symbol" aria-hidden="true"><i></i><b></b></span>
+          <span>OFFLINE / PHYSICS ARCADE</span>
+        </div>
+        <button id="menuSound" class="icon-button sound-button" type="button" aria-label="Звук">♪</button>
+      </div>
+
+      <div class="hero">
+        <div class="eyebrow"><span></span> НЕ ПРОСТО ЕЩЁ ОДИН РАННЕР</div>
+        <h1>ОРБ<span>И</span>ТА</h1>
+        <p>Лови волну. Собирай осколки.<br>Держи цепь живой.</p>
+        <div class="hero-rule"><i></i><span>drag · dash · chain</span><i></i></div>
+      </div>
+
+      <div class="mode-list">
+        <button class="mode-card campaign-card" type="button" data-mode="campaign">
+          <span class="mode-number">01</span>
+          <span class="mode-copy">
+            <strong>КАМПАНИЯ</strong>
+            <small>8 секторов. Новые механики.</small>
+          </span>
+          <span id="campaignProgress" class="mode-meta">0 / 8</span>
+          <span class="mode-arrow">↗</span>
+        </button>
+        <button class="mode-card" type="button" data-mode="endless">
+          <span class="mode-number">02</span>
+          <span class="mode-copy">
+            <strong>БЕСКОНЕЧНОСТЬ</strong>
+            <small>Генеративные сектора. Рекорд.</small>
+          </span>
+          <span id="endlessBest" class="mode-meta">0</span>
+          <span class="mode-arrow">↗</span>
+        </button>
+        <button class="mode-card daily-card" type="button" data-mode="daily">
+          <span class="mode-number">03</span>
+          <span class="mode-copy">
+            <strong>ЕЖЕДНЕВНАЯ</strong>
+            <small>Один сид на всех. Каждый день.</small>
+          </span>
+          <span id="dailyBest" class="mode-meta">—</span>
+          <span class="mode-arrow">↗</span>
+        </button>
+      </div>
+
+      <div class="menu-bottom">
+        <button id="howBtn" class="text-button" type="button"><span class="help-dot">?</span> Как играть</button>
+        <div class="menu-stat"><span>ОБЩИЙ СЧЁТ</span><strong id="totalScore">0</strong></div>
+      </div>
+      <div class="menu-footnote">БЕЗ РЕКЛАМЫ · БЕЗ АККАУНТА · РАБОТАЕТ ОФФЛАЙН</div>
+    </section>
+
+    <section id="levelSelect" class="screen level-screen hidden">
+      <div class="screen-heading">
+        <button id="levelBack" class="icon-button back-button" type="button" aria-label="Назад">←</button>
+        <div><span class="eyebrow">CAMPAIGN / SELECT</span><h2>Выбери сектор</h2></div>
+        <span id="starTotal" class="star-total">☆ 0</span>
+      </div>
+      <p class="screen-intro">Каждый сектор добавляет новую механику.<br>Прохождение открывает следующий.</p>
+      <div id="levelGrid" class="level-grid"></div>
+      <div class="level-legend"><span>☆ пройден</span><span>★★ отлично</span><span>★★★ без потерь</span></div>
+    </section>
+
+    <div id="overlay" class="modal-layer hidden" role="dialog" aria-modal="true" aria-labelledby="overlayTitle">
+      <div class="modal-card result-card">
+        <div id="overlayEyebrow" class="eyebrow">SECTOR CLEAR</div>
+        <h2 id="overlayTitle">Сектор пройден</h2>
+        <p id="overlayText">Хорошая траектория.</p>
+        <div id="overlayStats" class="result-stats"></div>
+        <div id="overlayActions" class="modal-actions"></div>
+      </div>
+    </div>
+
+    <div id="howto" class="modal-layer hidden" role="dialog" aria-modal="true" aria-labelledby="howTitle">
+      <div class="modal-card how-card">
+        <button id="howClose" class="icon-button modal-close" type="button" aria-label="Закрыть">×</button>
+        <div class="eyebrow">FLIGHT MANUAL / 01</div>
+        <h2 id="howTitle">Три движения.<br>Одна орбита.</h2>
+        <div class="control-grid">
+          <div class="control-item"><span class="control-icon drag-icon">↔</span><div><strong>ТЯНИ</strong><p>Держи палец и веди искру. Отпусти — полёт по инерции.</p></div></div>
+          <div class="control-item"><span class="control-icon dash-icon">≫</span><div><strong>РЫВОК</strong><p>Короткий тап — рывок к точке. Дает короткую неуязвимость.</p></div></div>
+          <div class="control-item"><span class="control-icon chain-icon">◇</span><div><strong>ЦЕПЬ</strong><p>Осколки подбираются быстро? Множитель растёт до ×8.</p></div></div>
+        </div>
+        <div class="mechanic-list">
+          <div><i class="legend-shard"></i><span><strong>Осколки</strong> открывают золотые ворота</span></div>
+          <div><i class="legend-well"></i><span><strong>Поля</strong> притягивают или отталкивают</span></div>
+          <div><i class="legend-portal"></i><span><strong>Порталы</strong> связаны парой</span></div>
+          <div><i class="legend-danger"></i><span><strong>Красное</strong> бьёт и обрывает цепь</span></div>
+        </div>
+        <button id="howPlay" class="primary-button" type="button">Понятно, летим</button>
+        <p class="keyboard-note">На компьютере: WASD / стрелки · пробел — рывок</p>
+      </div>
+    </div>
+
+    <div id="toast" class="toast hidden" role="status"></div>
+    <div id="rotateHint" class="rotate-hint hidden">Поверни телефон вертикально<br><small>так удобнее держать орбиту</small></div>
+  </main>
+  <script src="levels.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
