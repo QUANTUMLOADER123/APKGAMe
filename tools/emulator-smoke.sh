@@ -37,8 +37,17 @@ timeout 45s adb install -r -t artifacts/app-release.apk
 adb shell pm list packages | grep -Fx "package:${PACKAGE}"
 
 stage launch
+# Start with a clean, app-focused log so a failure is actionable.
+timeout 45s adb logcat -c
+adb shell input keyevent KEYCODE_WAKEUP || true
+adb shell wm dismiss-keyguard || true
 adb shell am force-stop "$PACKAGE" || true
-timeout 45s adb shell am start -n "$PACKAGE/.MainActivity"
+if ! timeout 60s adb shell am start -W -n "$PACKAGE/.MainActivity" > launch.txt 2>&1; then
+  cat launch.txt
+  echo '::error::am start -W failed or timed out'
+  exit 1
+fi
+cat launch.txt
 stage menu-screenshot
 sleep 8
 timeout 45s adb exec-out screencap -p > menu.png
