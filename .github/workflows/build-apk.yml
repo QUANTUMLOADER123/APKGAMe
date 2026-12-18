@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -31,3 +31,19 @@ jobs:
           name: pulsevoid-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+      - name: Publish installable APK to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk PulseVoid-1.0.0.apk
+          unzip -t PulseVoid-1.0.0.apk >/dev/null
+          if gh release view pulsevoid-v1.0.0 >/dev/null 2>&1; then
+            gh release upload pulsevoid-v1.0.0 PulseVoid-1.0.0.apk --clobber
+          else
+            gh release create pulsevoid-v1.0.0 PulseVoid-1.0.0.apk \
+              --target arena/594ab073-apkgame \
+              --title "PULSE//VOID 1.0.0" \
+              --latest=false \
+              --notes "Offline Android arcade: 5 sectors, multi-phase boss, upgrades, PULSE and Endless. Installable debug-signed APK."
+          fi
