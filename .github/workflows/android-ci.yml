@@ -101,7 +101,7 @@ jobs:
           log = Path('gradle-build.log')
           if log.exists():
               for raw in log.read_text(errors='replace').splitlines():
-                  if any(token in raw for token in ('error:', 'FAILED', 'What went wrong', 'Execution failed', 'Caused by:', 'e: ')):
+                  if any(token in raw for token in ('error:', 'FAILED', 'What went wrong', 'Execution failed', 'Caused by:', 'e: ', 'AssertionError', 'expected:', 'but was:')):
                       lines.append(raw.strip())
           for xml in Path('app/build/test-results').glob('**/*.xml'):
               for raw in xml.read_text(errors='replace').splitlines():

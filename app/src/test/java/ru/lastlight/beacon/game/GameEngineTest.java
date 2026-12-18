@@ -24,7 +24,6 @@ public class GameEngineTest {
         game.enemies.clear();
         game.hazards.clear();
         game.shots.clear();
-        game.cannonPower = 0;
         game.pollEvents();
     }
 
@@ -49,6 +48,7 @@ public class GameEngineTest {
 
     @Test
     public void beamDamagesOnlyInsideAimedSectorAndMarksTarget() {
+        game.cannonPower = 0;
         Enemy inside = game.addEnemyAt(EnemyType.DRIFTER, GameEngine.CENTER_X + 210f, GameEngine.CENTER_Y);
         Enemy outside = game.addEnemyAt(EnemyType.DRIFTER, GameEngine.CENTER_X - 210f, GameEngine.CENTER_Y);
         float insideHp = inside.hp;
@@ -62,6 +62,7 @@ public class GameEngineTest {
 
     @Test
     public void chargeDrainsWhileHeldAndRegeneratesAfterRelease() {
+        game.cannonPower = 0;
         game.setAiming(true, 0f);
         float initial = game.charge;
         step(game, 0.50f);
@@ -87,6 +88,7 @@ public class GameEngineTest {
 
     @Test
     public void splitterCreatesTwoSkittersWhenKilledByLight() {
+        game.cannonPower = 0;
         Enemy splitter = game.addEnemyAt(EnemyType.SPLITTER, GameEngine.CENTER_X + 190f, GameEngine.CENTER_Y);
         splitter.hp = 1f;
         game.setAiming(true, 0f);
@@ -98,7 +100,9 @@ public class GameEngineTest {
 
     @Test
     public void pulseSpendsChargeAndHasCooldown() {
-        Enemy enemy = game.addEnemyAt(EnemyType.DRIFTER, GameEngine.CENTER_X + 100f, GameEngine.CENTER_Y);
+        game.cannonPower = 0;
+        // A high-HP target isolates the pulse cost from the charge refund for kills.
+        Enemy enemy = game.addEnemyAt(EnemyType.BRUTE, GameEngine.CENTER_X + 100f, GameEngine.CENTER_Y);
         float hp = enemy.hp;
         assertTrue(game.triggerPulse());
         assertEquals(100f - game.pulseCost(), game.charge, 0.001f);

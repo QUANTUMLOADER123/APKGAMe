@@ -53,6 +53,13 @@ android {
     }
 }
 
+tasks.withType(Test).configureEach {
+    testLogging {
+        events 'failed'
+        exceptionFormat 'full'
+    }
+}
+
 dependencies {
     testImplementation 'junit:junit:4.13.2'
 }
