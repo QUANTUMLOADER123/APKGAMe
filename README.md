@@ -33,7 +33,7 @@ gradle testDebugUnitTest assembleDebug assembleRelease
 - `app/build/outputs/apk/debug/app-debug.apk` — подписанный отладочный APK;
 - `app/build/outputs/apk/release/app-release.apk` — release APK. Для подписанного release задайте переменные `LASTLIGHT_KEYSTORE_PATH`, `LASTLIGHT_KEYSTORE_PASSWORD`, `LASTLIGHT_KEY_ALIAS`, `LASTLIGHT_KEY_PASSWORD`.
 
-В GitHub Actions есть workflow **Android build, tests and device smoke test**. Он собирает обе версии, запускает unit-тесты, проверяет подпись через `apksigner`, а при ручном запуске устанавливает игру на Android 10 emulator, входит в кампанию и сохраняет скриншоты.
+В GitHub Actions есть workflow **Android build, tests and device smoke test**. Он собирает обе версии, запускает unit-тесты, проверяет подпись через `apksigner`, а при ручном запуске устанавливает именно release APK на Android 10 emulator, входит в кампанию и сохраняет скриншоты. При включении `publish_release` после успешных проверок отдельный job создаёт GitHub Release. Если Actions secrets недоступны, CI создаёт одноразовый ключ только внутри runner’а; для обновлений с сохранением подписи нужно настроить постоянный ключ в secrets.
 
 ## Структура
 

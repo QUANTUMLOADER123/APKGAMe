@@ -15,4 +15,3 @@ build/
 local.properties
 capture/
 dist/
-signing-bootstrap/

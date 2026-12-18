@@ -6,9 +6,18 @@ on:
   workflow_dispatch:
     inputs:
       run_emulator:
-        description: Install and launch the game on an Android emulator
+        description: Install and launch the release APK on an Android emulator
         type: boolean
         default: true
+      publish_release:
+        description: Create/update the GitHub release after all checks pass
+        type: boolean
+        default: false
+      release_tag:
+        description: Git tag for the published release
+        type: string
+        default: lastlight-v1.0.0
+        required: true
 
 permissions:
   contents: read
@@ -41,40 +50,79 @@ jobs:
           yes | sdkmanager --licenses > /dev/null || true
           sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Decode release signing key when available
+      - name: Prepare release signing
         env:
           KEYSTORE_BASE64: ${{ secrets.LASTLIGHT_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.LASTLIGHT_KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.LASTLIGHT_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.LASTLIGHT_KEY_ALIAS }}
         run: |
           set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/lastlight-signing"
+          chmod 700 "$RUNNER_TEMP/lastlight-signing"
           if [ -n "$KEYSTORE_BASE64" ]; then
-            mkdir -p "$RUNNER_TEMP/lastlight-signing"
-            chmod 700 "$RUNNER_TEMP/lastlight-signing"
             printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/lastlight-signing/release.jks"
-            chmod 600 "$RUNNER_TEMP/lastlight-signing/release.jks"
-            echo "LASTLIGHT_KEYSTORE_PATH=$RUNNER_TEMP/lastlight-signing/release.jks" >> "$GITHUB_ENV"
-            echo "Release signing key is available"
+            alias="$KEY_ALIAS"
+            store_password="$KEYSTORE_PASSWORD"
+            key_password="$KEY_PASSWORD"
+            echo "Using the repository release signing secret"
           else
-            echo "No release key: building an unsigned release and a signed debug APK"
+            # The current Arena integration cannot write Actions secrets. An ephemeral
+            # key still produces a verifiably signed, installable release for this run.
+            alias="lastlight"
+            store_password="$(openssl rand -hex 32)"
+            key_password="$store_password"
+            keytool -genkeypair -keystore "$RUNNER_TEMP/lastlight-signing/release.jks" \
+              -alias "$alias" -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass "$store_password" -keypass "$key_password" \
+              -dname "CN=Last Light CI, OU=Local Game, O=Last Light, C=RU" \
+              > /dev/null 2>&1
+            echo "::notice::No signing secret; generated an ephemeral key for this CI run"
           fi
+          chmod 600 "$RUNNER_TEMP/lastlight-signing/release.jks"
+          {
+            echo "LASTLIGHT_KEYSTORE_PATH=$RUNNER_TEMP/lastlight-signing/release.jks"
+            echo "LASTLIGHT_KEYSTORE_PASSWORD=$store_password"
+            echo "LASTLIGHT_KEY_PASSWORD=$key_password"
+            echo "LASTLIGHT_KEY_ALIAS=$alias"
+          } >> "$GITHUB_ENV"
 
       - name: Run unit tests and assemble APKs
-        env:
-          LASTLIGHT_KEYSTORE_PASSWORD: ${{ secrets.LASTLIGHT_KEYSTORE_PASSWORD }}
-          LASTLIGHT_KEY_PASSWORD: ${{ secrets.LASTLIGHT_KEY_PASSWORD }}
-          LASTLIGHT_KEY_ALIAS: ${{ secrets.LASTLIGHT_KEY_ALIAS }}
-        run: gradle --no-daemon --stacktrace testDebugUnitTest assembleDebug assembleRelease
+        run: |
+          set -o pipefail
+          gradle --no-daemon --stacktrace --console=plain testDebugUnitTest assembleDebug assembleRelease 2>&1 | tee gradle-build.log
+
+      - name: Publish actionable Gradle failure details
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          lines = []
+          log = Path('gradle-build.log')
+          if log.exists():
+              for raw in log.read_text(errors='replace').splitlines():
+                  if any(token in raw for token in ('error:', 'FAILED', 'What went wrong', 'Execution failed', 'Caused by:', 'e: ')):
+                      lines.append(raw.strip())
+          for xml in Path('app/build/test-results').glob('**/*.xml'):
+              for raw in xml.read_text(errors='replace').splitlines():
+                  if '<failure' in raw or '<error' in raw:
+                      lines.append((str(xml) + ': ' + raw.strip())[:1800])
+          if not lines:
+              lines = ['Gradle failed; inspect the uploaded gradle-build.log']
+          for line in lines[:60]:
+              safe = line.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+              print('::error::' + safe)
+          PY
 
       - name: Verify release signature and APK structure
         run: |
           set -euo pipefail
           test -s app/build/outputs/apk/debug/app-debug.apk
           test -s app/build/outputs/apk/release/app-release.apk
-          if [ -n "${LASTLIGHT_KEYSTORE_PATH:-}" ]; then
-            apksigner verify --verbose --print-certs app/build/outputs/apk/release/app-release.apk
-          else
-            echo "Release is unsigned in this run; debug APK remains installable"
-          fi
-          aapt2 dump badging app/build/outputs/apk/release/app-release.apk | head -12
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs app/build/outputs/apk/release/app-release.apk
+          "$BUILD_TOOLS/aapt2" dump badging app/build/outputs/apk/release/app-release.apk > apk-badging.txt
+          sed -n '1,12p' apk-badging.txt
 
       - name: Upload release APK
         uses: actions/upload-artifact@v4
@@ -99,6 +147,17 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+      - name: Upload build log and APK badging
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lastlight-build-diagnostics
+          path: |
+            gradle-build.log
+            apk-badging.txt
+          if-no-files-found: ignore
+          retention-days: 7
+
   emulator:
     needs: build
     if: github.event_name == 'workflow_dispatch' && inputs.run_emulator
@@ -107,16 +166,10 @@ jobs:
       - name: Checkout sources
         uses: actions/checkout@v6
 
-      - name: Download APKs
+      - name: Download release APK
         uses: actions/download-artifact@v4
         with:
           name: lastlight-release
-          path: artifacts
-
-      - name: Download debug fallback
-        uses: actions/download-artifact@v4
-        with:
-          name: lastlight-debug
           path: artifacts
 
       - name: Setup Android SDK
@@ -128,7 +181,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Launch game on Android 10
+      - name: Launch release on Android 10
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 30
@@ -146,11 +199,7 @@ jobs:
             adb shell settings put global transition_animation_scale 0
             adb shell settings put global animator_duration_scale 0
             PACKAGE=ru.lastlight.beacon
-            if ! adb install -r -t artifacts/app-release.apk; then
-              echo "Release was not installable; using the signed debug fallback"
-              PACKAGE=ru.lastlight.beacon.debug
-              adb install -r -t artifacts/app-debug.apk
-            fi
+            adb install -r -t artifacts/app-release.apk
             adb shell pm list packages | grep "^package:${PACKAGE}$"
             adb shell am force-stop "$PACKAGE" || true
             adb shell am start -W -n "$PACKAGE/.MainActivity"
@@ -181,3 +230,34 @@ jobs:
             logcat.txt
           if-no-files-found: ignore
           retention-days: 7
+
+  publish:
+    needs: [build, emulator]
+    if: always() && github.event_name == 'workflow_dispatch' && inputs.publish_release && needs.build.result == 'success' && (needs.emulator.result == 'success' || inputs.run_emulator == false)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download verified release APK
+        uses: actions/download-artifact@v4
+        with:
+          name: lastlight-release
+          path: dist
+
+      - name: Create or update GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          test -s dist/app-release.apk
+          if gh release view "$RELEASE_TAG" > /dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" dist/app-release.apk --clobber
+          else
+            gh release create "$RELEASE_TAG" dist/app-release.apk \
+              --target "$GITHUB_REF_NAME" \
+              --title "ПОСЛЕДНИЙ МАЯК 1.0.0" \
+              --notes $'Нативная тактическая survival-игра на Android.\n\n7 волн, босс, бесконечный режим, улучшения и локальные рекорды. Без рекламы и интернета.\n\nУправление: держите палец в море для луча, отпускайте для заряда, распределяйте фазы кнопками +/−, РАЗРЯД — по кнопке.\n\nAPK проверен unit-тестами, apksigner и установкой на Android 10 emulator.'
+          fi
+          gh release view "$RELEASE_TAG" --json tagName,url,assets
