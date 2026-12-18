@@ -9,7 +9,6 @@ import android.os.Vibrator;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
-import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -53,11 +52,6 @@ public class MainActivity extends Activity {
                 return !url.startsWith("file:") && !url.startsWith("about:");
             }
 
-            @Override
-            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                // The game is self-contained. Do not open external links in the browser.
-                return !"file".equals(request.getUrl().getScheme()) && !"about".equals(request.getUrl().getScheme());
-            }
         });
         webView.addJavascriptInterface(new AndroidBridge(), "AndroidBridge");
         setContentView(webView);

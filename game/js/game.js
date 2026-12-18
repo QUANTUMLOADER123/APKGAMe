@@ -520,7 +520,7 @@
     updateHUD(true);
   }
   function checkDanger() {
-    if (player.inv > 0 || phase !== 'playing') return;
+    if (introTimer > 0 || player.inv > 0 || phase !== 'playing') return;
     for (const enemy of level.enemies) {
       if (matchesLayer(enemy.layer, layer) && distance(player, enemy) < player.r + enemy.r) { hitPlayer(); return; }
     }

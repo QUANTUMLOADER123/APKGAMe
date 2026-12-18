@@ -79,4 +79,12 @@ for (let i = 1; i <= 4; i++) {
   callback(i * 16);
 }
 assert.equal(window.SHIFT_ZERO.getState().phase, 'playing');
-console.log('✓ game initialized, menu button started sector 1, and four frames rendered');
+for (let i = 5; i <= 200; i++) frameCallback(i * 16);
+assert.equal(window.SHIFT_ZERO.getState().phase, 'playing');
+elements.shiftButton.dispatch('pointerdown', { preventDefault() {} });
+assert.equal(window.SHIFT_ZERO.getState().layer, 1, 'shift button should change reality');
+elements.pauseBtn.dispatch('click');
+assert.equal(window.SHIFT_ZERO.getState().phase, 'paused');
+elements.resumeBtn.dispatch('click');
+assert.equal(window.SHIFT_ZERO.getState().phase, 'playing');
+console.log('✓ game initialized, sector 1 ran, SHIFT changed reality, and pause/resume worked');
