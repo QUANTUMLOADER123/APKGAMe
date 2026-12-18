@@ -30,9 +30,11 @@ jobs:
       - name: Publish artifact files and logcat tail
         run: |
           set -euo pipefail
-          find diagnostics -maxdepth 2 -type f -printf '%p %s bytes\n'
-          if [ -f diagnostics/logcat.txt ]; then
-            tail -120 diagnostics/logcat.txt | sed 's/%/%25/g' | while IFS= read -r line; do
+          find diagnostics -type f -printf '%p %s bytes\n' | while IFS= read -r line; do
+            printf '::notice::%s\n' "$line"
+          done
+          find diagnostics -type f -name 'logcat.txt' | while IFS= read -r log; do
+            tail -120 "$log" | sed 's/%/%25/g' | while IFS= read -r line; do
               printf '::error::%s\n' "$line"
             done
-          fi
+          done
