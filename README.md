@@ -61,11 +61,17 @@ node tests/dom_smoke.js          # жизненный цикл UI
 
 ## Релиз
 
+Релиз: https://github.com/QUANTUMLOADER123/APKGAMe/releases/tag/orbita-v1.0.0
+
+APK лежит в `dist/orbita-1.0.0.apk` (сборочному окружению недоступен хост
+`uploads.github.com`, поэтому ассет релиза — ссылка на файл в репозитории).
+При обновлении версии:
+
 ```bash
+VERSION_NAME=1.0.1 bash scripts/build_apk.sh
+cp build/orbita-1.0.1.apk dist/ && git add dist && git commit -m "dist: 1.0.1"
 git push origin arena/65e41947-apkgame
-gh release create v1.0.0 build/orbita-1.0.0.apk \
-  --target arena/65e41947-apkgame \
-  --title "ОРБИТА v1.0.0" --notes "Первый релиз"
+gh release create orbita-v1.0.1 --target arena/65e41947-apkgame --title "ОРБИТА v1.0.1" --notes "..."
 ```
 
 Установка: открыть APK на Android (minSdk 23 / Android 6+), разрешить установку
