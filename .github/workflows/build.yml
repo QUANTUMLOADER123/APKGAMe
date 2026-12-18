@@ -1,0 +1,86 @@
+name: Build APK & Release
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, 'arena/**']
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Create release keystore
+        run: |
+          keytool -genkeypair -v \
+            -keystore "$RUNNER_TEMP/release.keystore" \
+            -alias voidfall -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass voidfall123 -keypass voidfall123 \
+            -dname "CN=Voidfall, OU=Game, O=Voidfall, L=Rostov, ST=Rostov, C=RU"
+          {
+            echo "storeFile=$RUNNER_TEMP/release.keystore"
+            echo "storePassword=voidfall123"
+            echo "keyAlias=voidfall"
+            echo "keyPassword=voidfall123"
+          } >> gradle.properties
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          cat gradle.properties
+
+      - name: Build release APK
+        run: gradle assembleRelease --stacktrace --info
+
+      - name: Package APK
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/release/app-release.apk dist/VOIDFALL-1.0.apk
+          ls -lh dist
+          echo "----- APK contents -----"
+          unzip -l dist/VOIDFALL-1.0.apk
+          echo "----- badging -----"
+          "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging dist/VOIDFALL-1.0.apk | head -20
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: VOIDFALL-1.0-apk
+          path: dist/VOIDFALL-1.0.apk
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.0
+          name: 'ПУСТОТА v1.0.0'
+          body: |
+            ## ПУСТОТА — неоновое выживание
+
+            Арена-выживание в духе Vampire Survivors: один палец, авто-огонь, волны врагов, осколки опыта и прокачка на выбор из трёх карт.
+
+            **Как играть:** веди пальцем по экрану — корабль летит за ним. Оружие стреляет само. Собирай осколки, повышай уровень, комбинируй 5 видов оружия и 6 пассивок, убивай элиту и Хранителей. Выживи как можно дольше.
+
+            ### Установка
+            Скачай `VOIDFALL-1.0.apk`, открой на телефоне и разреши установку из неизвестных источников.
+
+            - 5 видов оружия: Импульс, Клинки, Молния, Ракеты, Нова (до 5 уровня каждое)
+            - 6 пассивок: Двигатель, Магнит, Броня, Регенерация, Крит, Витальность
+            - 6 типов врагов + элита + босс каждые 75 секунд
+            - Волны «РОЙ», комбо-множитель, рекорды, синтезированный звук
+          files: dist/VOIDFALL-1.0.apk
+          fail_on_unmatched_files: true
