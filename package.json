@@ -1,0 +1,10 @@
+{
+  "name": "shift-zero",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Offline two-reality action puzzle for Android",
+  "scripts": {
+    "test": "node tests/levels.test.js && node --check game/js/levels.js && node --check game/js/game.js",
+    "smoke": "node tests/smoke.js"
+  }
+}

@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#070b18">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>SHIFT//ZERO</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="app">
+    <canvas id="gameCanvas" aria-label="Игровое поле SHIFT ZERO"></canvas>
+    <div class="vignette" aria-hidden="true"></div>
+
+    <header id="hud" class="hidden" aria-live="polite">
+      <div class="hud-block hud-level">
+        <span id="hudLevel" class="eyebrow">СЕКТОР 01</span>
+        <strong id="hudName">ПЕРВЫЙ СБОЙ</strong>
+      </div>
+      <div class="hud-block hud-objective">
+        <span class="eyebrow">ЦЕЛЬ</span>
+        <strong id="hudObjective">ЯДРА 0 / 3</strong>
+      </div>
+      <div class="hud-block hud-status">
+        <span id="hudTimer" class="timer">00:00</span>
+        <span id="hudHp" class="hp" aria-label="Целостность">◆ ◆ ◆</span>
+        <button id="pauseBtn" class="icon-button" type="button" aria-label="Пауза">Ⅱ</button>
+      </div>
+      <div id="layerIndicator" class="layer-indicator" aria-label="Текущая реальность">
+        <span id="layerA" class="layer-pill active">A <small>ЦИАН</small></span>
+        <span class="layer-link">⇄</span>
+        <span id="layerB" class="layer-pill">B <small>МАДЖЕНТА</small></span>
+      </div>
+    </header>
+
+    <div id="introBanner" class="intro-banner hidden" aria-live="assertive">
+      <span id="introKicker" class="eyebrow">СЕКТОР 01</span>
+      <strong id="introTitle">ПЕРВЫЙ СБОЙ</strong>
+      <p id="introText"></p>
+    </div>
+    <div id="toast" class="toast hidden" aria-live="assertive"></div>
+
+    <section id="titleScreen" class="screen title-screen">
+      <div class="title-orbit orbit-one" aria-hidden="true"></div>
+      <div class="title-orbit orbit-two" aria-hidden="true"></div>
+      <div class="title-content">
+        <div class="title-mark" aria-hidden="true"><span></span><span></span></div>
+        <p class="eyebrow title-eyebrow">OFFLINE ACTION / PUZZLE</p>
+        <h1 class="logo">SHIFT<span>//</span>ZERO</h1>
+        <p class="tagline">ДВЕ РЕАЛЬНОСТИ. ОДНА ШАНС.</p>
+        <p class="title-description">Переключай реальности. Собирай ядра.<br>Пройди двенадцать секторов до финального босса.</p>
+        <nav class="menu-buttons" aria-label="Главное меню">
+          <button id="playBtn" class="primary-button" type="button"><span>НАЧАТЬ ИГРУ</span><b>→</b></button>
+          <button id="levelsBtn" class="secondary-button" type="button">ВЫБОР СЕКТОРА</button>
+          <button id="howBtn" class="secondary-button" type="button">КАК ИГРАТЬ</button>
+        </nav>
+        <div class="title-footer">
+          <span id="titleProgress">0 / 36 ★</span>
+          <button id="soundBtn" class="text-button" type="button">ЗВУК: ВКЛ</button>
+        </div>
+      </div>
+      <div class="corner-label corner-label-left">SZ—01</div>
+      <div class="corner-label corner-label-right">NO SIGNAL / NO LIMIT</div>
+    </section>
+
+    <section id="levelsScreen" class="screen panel-screen hidden">
+      <div class="panel wide-panel">
+        <div class="panel-header">
+          <button id="levelsBackBtn" class="back-button" type="button">← <span>НАЗАД</span></button>
+          <div>
+            <p class="eyebrow">КАМПАНИЯ</p>
+            <h2>ВЫБОР СЕКТОРА</h2>
+          </div>
+          <span id="progressLabel" class="progress-label">0 / 36 ★</span>
+        </div>
+        <p class="panel-intro">Каждый сектор — новая механика. Проходи по порядку или возвращайся за звёздами.</p>
+        <div id="levelGrid" class="level-grid"></div>
+        <div class="panel-legend"><span><i class="legend-dot cyan"></i> реальность A</span><span><i class="legend-dot pink"></i> реальность B</span><span>★ за время и без урона</span></div>
+      </div>
+    </section>
+
+    <section id="howScreen" class="screen panel-screen hidden">
+      <div class="panel how-panel">
+        <div class="panel-header">
+          <button id="howBackBtn" class="back-button" type="button">← <span>НАЗАД</span></button>
+          <div><p class="eyebrow">ИНСТРУКЦИЯ</p><h2>КАК ИГРАТЬ</h2></div>
+          <span class="progress-label">12 СЕКТОРОВ</span>
+        </div>
+        <div class="how-grid">
+          <article class="how-card">
+            <span class="card-number">01</span>
+            <h3>ДВИГАЙСЯ</h3>
+            <p>На телефоне используй левый джойстик. На компьютере — WASD или стрелки.</p>
+            <div class="key-row"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>или</span><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd></div>
+          </article>
+          <article class="how-card accent-card">
+            <span class="card-number">02</span>
+            <h3>СМЕНЯЙ РЕАЛЬНОСТЬ</h3>
+            <p>Space, Shift или большая кнопка SHIFT на экране. Ядра, враги и опасности существуют в своих слоях.</p>
+            <div class="layer-demo"><span class="demo-a">A</span><b>⇄</b><span class="demo-b">B</span></div>
+          </article>
+          <article class="how-card">
+            <span class="card-number">03</span>
+            <h3>СОБЕРИ ЯДРА</h3>
+            <p>Собери все светящиеся ядра, затем войди в открытый выход. У тебя три точки целостности.</p>
+            <div class="core-demo">◆ <span>→</span> ◉</div>
+          </article>
+          <article class="how-card">
+            <span class="card-number">04</span>
+            <h3>УЛУЧШАЙ РЕЗУЛЬТАТ</h3>
+            <p>Пройди быстрее парного времени и не получай урон — для трёх звёзд. Идеальный сдвиг даёт бонус.</p>
+            <div class="star-demo">★★★</div>
+          </article>
+        </div>
+        <div class="how-note"><strong>ПАУЗА</strong> Esc / P <span>·</span> <strong>ЗАНОВО</strong> R <span>·</span> <strong>ЗВУК</strong> M</div>
+      </div>
+    </section>
+
+    <section id="pauseScreen" class="screen modal-screen hidden">
+      <div class="panel modal-panel">
+        <p class="eyebrow">СИГНАЛ ПРИОСТАНОВЛЕН</p>
+        <h2>ПАУЗА</h2>
+        <p id="pauseLevel" class="modal-subtitle"></p>
+        <div class="modal-buttons">
+          <button id="resumeBtn" class="primary-button" type="button"><span>ПРОДОЛЖИТЬ</span><b>→</b></button>
+          <button id="restartBtn" class="secondary-button" type="button">НАЧАТЬ ЗАНОВО</button>
+          <button id="quitBtn" class="text-button" type="button">ВЫБОР СЕКТОРА</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="resultScreen" class="screen modal-screen hidden">
+      <div class="panel modal-panel result-panel">
+        <p id="resultKicker" class="eyebrow">СЕКТОР ПРОЙДЕН</p>
+        <h2 id="resultTitle">СИГНАЛ НАЙДЕН</h2>
+        <div id="resultStars" class="result-stars" aria-label="Звёзды">☆ ☆ ☆</div>
+        <p id="resultSubtitle" class="modal-subtitle"></p>
+        <div id="resultStats" class="result-stats"></div>
+        <div class="modal-buttons">
+          <button id="nextBtn" class="primary-button" type="button"><span>СЛЕДУЮЩИЙ СЕКТОР</span><b>→</b></button>
+          <button id="retryBtn" class="secondary-button" type="button">ПОПРОБОВАТЬ СНОВА</button>
+          <button id="resultLevelsBtn" class="text-button" type="button">ВЫБОР СЕКТОРА</button>
+        </div>
+      </div>
+    </section>
+
+    <div id="touchControls" class="touch-controls hidden" aria-hidden="true">
+      <div id="joystick" class="joystick">
+        <div class="joystick-ring"></div>
+        <div id="joystickKnob" class="joystick-knob"></div>
+        <span>ДВИЖЕНИЕ</span>
+      </div>
+      <button id="shiftButton" class="shift-button" type="button" aria-label="Сменить реальность">
+        <span>SHIFT</span><small>СМЕНА</small>
+      </button>
+    </div>
+    <div id="desktopHint" class="desktop-hint hidden">WASD — движение <span>·</span> SPACE — смена <span>·</span> ESC — пауза</div>
+  </main>
+  <script src="js/levels.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>

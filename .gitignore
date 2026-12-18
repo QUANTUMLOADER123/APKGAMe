@@ -1,0 +1,18 @@
+# Android / Gradle
+.gradle/
+build/
+app/build/
+local.properties
+*.iml
+.idea/
+.cxx/
+
+# Generated release files (the APK is published as a GitHub release asset)
+*.apk
+*.aab
+release/
+
+# Node / test tooling
+node_modules/
+npm-debug.log*
+.DS_Store
