@@ -3,6 +3,10 @@
 set -euo pipefail
 
 STAGE=bootstrap
+stage() {
+  STAGE=$1
+  printf '::notice::SMOKE_STAGE %s\n' "$STAGE"
+}
 cleanup() {
   status=$?
   trap - EXIT
@@ -18,26 +22,27 @@ cleanup() {
   exit "$status"
 }
 trap cleanup EXIT
+stage bootstrap
 
-adb wait-for-device
+timeout 60s adb wait-for-device
 adb shell settings put global window_animation_scale 0
 adb shell settings put global transition_animation_scale 0
 adb shell settings put global animator_duration_scale 0
 PACKAGE=ru.lastlight.beacon
 
-STAGE=install
-adb install -r -t artifacts/app-release.apk
+stage install
+timeout 45s adb install -r -t artifacts/app-release.apk
 adb shell pm list packages | grep -Fx "package:${PACKAGE}"
 
-STAGE=launch
+stage launch
 adb shell am force-stop "$PACKAGE" || true
-adb shell am start -W -n "$PACKAGE/.MainActivity"
-STAGE=menu-screenshot
+timeout 45s adb shell am start -W -n "$PACKAGE/.MainActivity"
+stage menu-screenshot
 sleep 4
-adb exec-out screencap -p > menu.png
+timeout 45s adb exec-out screencap -p > menu.png
 test -s menu.png
 
-STAGE=keyboard-input
+stage keyboard-input
 adb shell input keyevent KEYCODE_ENTER
 sleep 2
 SIZE=$(adb shell wm size | awk '/Physical size:/ {print $3; exit}' | tr -d '\r')
@@ -52,24 +57,31 @@ if ! [[ "$W" =~ ^[0-9]+$ && "$H" =~ ^[0-9]+$ ]]; then
 fi
 
 # If Enter did not reach the custom View, this tap hits the campaign button.
-STAGE=target-input
+stage target-input
 adb shell input tap $((W / 2)) $((H * 568 / 1000))
-STAGE=gameplay-input
+stage gameplay-input
 sleep 4
 adb shell input touchscreen swipe $((W / 2)) $((H * 55 / 100)) $((W / 2)) $((H * 30 / 100)) 450
 sleep 2
-STAGE=gameplay-screenshot
-adb exec-out screencap -p > gameplay.png
+stage gameplay-screenshot
+timeout 45s adb exec-out screencap -p > gameplay.png
 test -s gameplay.png
 
-STAGE=activity-verification
-adb shell dumpsys activity activities > activity.txt
+stage activity-verification
+timeout 45s adb shell dumpsys activity activities > activity.txt
 grep -E "${PACKAGE}|MainActivity" activity.txt
-adb logcat -d -t 400 > logcat.txt
-grep -q 'run_started' logcat.txt
-grep -q 'state=RUNNING' logcat.txt
+timeout 45s adb logcat -d -t 1000 > logcat.txt
+if ! grep -q 'run_started' logcat.txt; then
+  echo '::error::Game did not log run_started; menu input did not start a run'
+  exit 1
+fi
+if ! grep -q 'state=RUNNING' logcat.txt; then
+  echo '::error::Game did not reach RUNNING state'
+  exit 1
+fi
 if grep -q 'FATAL EXCEPTION' logcat.txt; then
   echo '::error::Android reported a fatal exception during the smoke test'
   exit 1
 fi
-echo "SMOKE_TEST_OK package=${PACKAGE} resolution=${SIZE}"
+stage complete
+printf '::notice::SMOKE_TEST_OK package=%s resolution=%s\n' "$PACKAGE" "$SIZE"
