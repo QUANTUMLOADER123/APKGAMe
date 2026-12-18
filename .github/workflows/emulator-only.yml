@@ -1,8 +1,6 @@
 name: Last Light emulator only
 
 on:
-  push:
-    branches: [arena/5078919d-apkgame]
   workflow_dispatch:
     inputs:
       source_run_id:

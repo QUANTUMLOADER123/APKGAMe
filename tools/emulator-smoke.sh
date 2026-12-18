@@ -10,9 +10,9 @@ stage() {
 cleanup() {
   status=$?
   trap - EXIT
-  timeout 45s adb logcat -d > logcat.txt || true
-  timeout 45s adb shell dumpsys activity activities > activity.txt || true
-  timeout 45s adb shell ps > ps.txt || true
+  if [ ! -s logcat.txt ]; then timeout 45s adb logcat -d > logcat.txt || true; fi
+  if [ ! -s activity.txt ]; then timeout 45s adb shell dumpsys activity activities > activity.txt || true; fi
+  if [ ! -s ps.txt ]; then timeout 45s adb shell ps > ps.txt || true; fi
   if [ "$status" -ne 0 ]; then
     echo "::error::Smoke failure at ${STAGE} (exit ${status})"
     if [ -f logcat.txt ]; then
@@ -69,10 +69,16 @@ stage gameplay-screenshot
 timeout 45s adb exec-out screencap -p > gameplay.png
 test -s gameplay.png
 
-stage activity-verification
+stage activity-dump
 timeout 45s adb shell dumpsys activity activities > activity.txt
-grep -E "${PACKAGE}|MainActivity" activity.txt
+stage activity-check
+if ! grep -E "${PACKAGE}|MainActivity" activity.txt; then
+  echo '::error::Package or MainActivity absent from dumpsys activity activities'
+  exit 1
+fi
+stage logcat-dump
 timeout 45s adb logcat -d -t 1000 > logcat.txt
+stage marker-check
 if ! grep -q 'run_started' logcat.txt; then
   echo '::error::Game did not log run_started; menu input did not start a run'
   exit 1

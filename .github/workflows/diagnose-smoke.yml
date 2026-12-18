@@ -5,7 +5,7 @@ on:
     inputs:
       run_id:
         required: true
-        default: '50400383760'
+        default: '50401262181'
         type: string
 
 permissions:
@@ -30,8 +30,24 @@ jobs:
           find diagnostics -type f -printf '%p %s bytes\n' | while IFS= read -r line; do
             printf '::notice::%s\n' "$line"
           done
-          find diagnostics -type f -name 'logcat.txt' | while IFS= read -r log; do
-            grep -E 'LastLight|lastlight|AndroidRuntime|FATAL EXCEPTION|ANR in|ActivityManager|PackageManager|WindowManager|InputDispatcher|Exception|Process:' "$log" | tail -160 | sed 's/%/%25/g' | while IFS= read -r line; do
+          for file in activity.txt ps.txt; do
+            if [ -f "diagnostics/$file" ]; then
+              echo "::notice::BEGIN $file"
+              grep -E 'LastLight|lastlight|MainActivity|ACTIVITY MANAGER|Run list|mResumedActivity|topResumedActivity' "diagnostics/$file" | head -100 | sed 's/%/%25/g' | while IFS= read -r line; do
+                printf '::error::%s\n' "$line"
+              done
+              echo "::notice::END $file"
+            fi
+          done
+          if [ -f diagnostics/logcat.txt ]; then
+            echo '::notice::BEGIN filtered logcat'
+            grep -E 'LastLight|lastlight|AndroidRuntime|FATAL EXCEPTION|ANR in|ActivityManager|PackageManager|WindowManager|InputDispatcher|Exception|Process:' diagnostics/logcat.txt | tail -220 | sed 's/%/%25/g' | while IFS= read -r line; do
               printf '::error::%s\n' "$line"
             done
-          done
+            echo '::notice::END filtered logcat'
+            echo '::notice::BEGIN logcat tail'
+            tail -80 diagnostics/logcat.txt | sed 's/%/%25/g' | while IFS= read -r line; do
+              printf '::error::%s\n' "$line"
+            done
+            echo '::notice::END logcat tail'
+          fi
